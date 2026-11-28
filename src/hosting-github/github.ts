@@ -1,20 +1,22 @@
 import { Octokit } from '@octokit/rest'
 import { getGithubUrl } from '@peiyanlu/cli-utils'
 import { gitBranchCurrent } from '@peiyanlu/git-utils'
-import { readTextFileSync } from '@peiyanlu/node-utils'
 import { dedent, isEmpty, newline, sleep, throwError, tryCall } from '@peiyanlu/ts-utils'
-import { parse } from 'node:path'
+import { createReadStream, statSync } from 'node:fs'
+import { basename } from 'node:path'
 import open from 'open'
-import { glob } from 'tinyglobby'
-import { type CreateReleaseOptions, GitRepositoryHosting, type Project } from '../core/index.ts'
+import { GitRepositoryHosting, type Project } from '../core/index.ts'
 import type {
+  DeleteAssetsOptions,
   GetReleaseOptions,
   GithubCreatePullRequestOptions,
+  GithubCreateReleaseOptions,
   GithubOptions,
   ListPullRequestOptions,
   RepositoryId,
   UploadAssetsOptions,
 } from './github.type.ts'
+import { partitionAssets, retry, shouldRetry, truncateBody } from './utils.ts'
 
 
 export class GithubHosting extends GitRepositoryHosting {
@@ -30,8 +32,8 @@ export class GithubHosting extends GitRepositoryHosting {
     this.octokit = octokit ?? new Octokit({ auth: token })
   }
   
-  async createRelease(options: CreateReleaseOptions): Promise<void> {
-    const { project, dryRun, logger } = options
+  async createRelease(options: GithubCreateReleaseOptions): Promise<void> {
+    const { project, dryRun, logger, draft, assets } = options
     const { octokit, browser } = this
     
     const releaseData = await project.getReleaseData()
@@ -43,65 +45,84 @@ export class GithubHosting extends GitRepositoryHosting {
     const [ owner, repo ] = await this.getRepositoryId(project)
     
     for (const data of releaseData) {
-      logger?.verbose(`Creating GitHub release "${ data.title }"...`)
-      
-      const browserRelease = async () => {
-        const url = new URL(`${ getGithubUrl(owner, repo) }/releases/new`)
-        const opts = {
+      if (browser) {
+        const params = {
           tag: data.nextTag,
           title: data.title,
-          body: data.notes,
+          body: truncateBody(data.notes),
           prerelease: data.isPrerelease,
         }
         
-        logger?.verbose(`GitHub release page parameters:`)
-        logger?.verbose(opts)
+        logger?.verbose('Opening release creation page with params:')
+        logger?.verbose(params)
         
-        Object
-          .entries(opts)
-          .forEach(([ key, value ]) => {
-            url.searchParams.set(key, String(value))
-          })
-        
-        logger?.verbose(`Opening GitHub release page for tag "${ data.nextTag }"...`)
-        
-        await open(url.toString())
-        await sleep(1000 * 1.5)
-      }
-      
-      const resetRelease = async () => {
-        const res = await (async () => {
-          const release = await this.getRelease({ owner, repo, tag: data.nextTag })
+        if (!dryRun) {
+          const url = new URL(`${ getGithubUrl(owner, repo) }/releases/new`)
+          Object
+            .entries(params)
+            .forEach(([ key, value ]) => {
+              url.searchParams.set(key, String(value))
+            })
           
-          const opts = {
+          await open(url.toString())
+          await sleep(1000 * 1.5)
+        }
+      } else {
+        const release = await this.getRelease({ owner, repo, tag: data.nextTag })
+        if (release && !release.draft) {
+          logger?.verbose(`Release for tag "${ data.nextTag }" already exists.`)
+          continue
+        }
+        
+        const params = {
+          owner,
+          repo,
+          draft,
+          tag_name: data.nextTag,
+          name: data.title,
+          body: data.notes,
+          prerelease: data.isPrerelease,
+          make_latest: (data.isLatest ? undefined : 'false') as 'true' | 'false' | 'legacy' | undefined,
+        }
+        
+        logger?.verbose(`${ release ? 'Updating' : 'Creating' } release with params:`)
+        logger?.verbose(params)
+        
+        if (!dryRun) {
+          const result = await retry(
+            async () => {
+              if (release) {
+                const { data } = await octokit.rest.repos.updateRelease({ ...params, release_id: release.id })
+                return data
+              } else {
+                const { data } = await octokit.rest.repos.createRelease({ ...params })
+                return data
+              }
+            },
+            { shouldRetry },
+          )
+          
+          if (!result) continue
+          
+          const [ missedFiles, existsFiles ] = partitionAssets(assets, result.assets)
+          
+          const existsNames = existsFiles.map(p => basename(p))
+          const deleteAssets = result.assets
+            .filter(({ name }) => existsNames.includes(name))
+          
+          await this.deleteAssets({
             owner,
             repo,
-            tag_name: data.nextTag,
-            name: data.title,
-            body: data.notes,
-            prerelease: data.isPrerelease,
-            make_latest: (data.isLatest ? 'true' : 'false') as 'true' | 'false' | 'legacy',
-          }
+            assets: deleteAssets,
+          })
           
-          logger?.verbose(`GitHub release ${ release ? 'update' : 'creation' } options:`)
-          logger?.verbose(opts)
-          
-          if (release) {
-            const { data } = await octokit.rest.repos.updateRelease({ ...opts, release_id: release.id })
-            return data
-          } else {
-            const { data } = await octokit.rest.repos.createRelease({ ...opts, draft: false })
-            return data
-          }
-        })()
-        
-        if (!res) return
-        
-        await this.uploadAssets({ owner, repo, release_id: res.id, assets: [] })
-      }
-      
-      if (!dryRun) {
-        browser ? await browserRelease() : await resetRelease()
+          await this.uploadAssets({
+            owner,
+            repo,
+            release_id: result.id,
+            assets: [ ...missedFiles, ...existsFiles ],
+          })
+        }
       }
     }
   }
@@ -109,7 +130,11 @@ export class GithubHosting extends GitRepositoryHosting {
   async createPullRequest(options: GithubCreatePullRequestOptions): Promise<void> {
     const { project, dryRun, draft, logger } = options
     let { from, to } = options
-    const { octokit } = this
+    const { octokit, browser } = this
+    
+    if (browser) {
+      throwError('Cannot create a pull request in browser mode.')
+    }
     
     const [ owner, repo ] = await this.getRepositoryId(project)
     
@@ -138,26 +163,25 @@ export class GithubHosting extends GitRepositoryHosting {
     logger?.verbose(`Title: ${ title }`)
     logger?.verbose(`Body:\n\n${ body }`)
     
-    const opts = {
-      owner,
-      repo,
-      title,
-      body,
-    }
     if (!dryRun) {
-      if (pr) {
-        await octokit.rest.pulls.update({
-          ...opts,
-          pull_number: pr.number,
-        })
-      } else {
-        await octokit.rest.pulls.create({
-          ...opts,
-          base: to,
-          head: from,
-          draft,
-        })
+      const params = {
+        owner,
+        repo,
+        title,
+        body,
+        draft,
       }
+      
+      await retry(
+        async () => {
+          if (pr) {
+            await octokit.rest.pulls.update({ ...params, pull_number: pr.number })
+          } else {
+            await octokit.rest.pulls.create({ ...params, base: to, head: from })
+          }
+        },
+        { shouldRetry },
+      )
     }
   }
   
@@ -168,20 +192,57 @@ export class GithubHosting extends GitRepositoryHosting {
     return [ owner ?? (await i).owner, repo ?? (await i).repo ] as RepositoryId
   }
   
+  private async deleteAssets(options: DeleteAssetsOptions) {
+    const { octokit } = this
+    const { owner, repo, assets, logger } = options
+    
+    if (isEmpty(assets)) {
+      return
+    }
+    
+    logger?.verbose('Assets to delete:')
+    
+    await Promise.all(assets.map(({ id, name }) => {
+      logger?.verbose(`- ${ name }`)
+      
+      return retry(
+        () => octokit.rest.repos.deleteReleaseAsset({
+          owner,
+          repo,
+          asset_id: id,
+        }),
+        { shouldRetry },
+      )
+    }))
+  }
+  
   private async uploadAssets(options: UploadAssetsOptions) {
     const { octokit } = this
-    const { owner, repo, release_id, assets } = options
-    const files = await glob(assets)
+    const { owner, repo, release_id, assets, logger } = options
     
-    await Promise.all(files.map(file => {
-      const { base: filename } = parse(file)
-      return octokit.rest.repos.uploadReleaseAsset({
-        owner,
-        repo,
-        release_id,
-        name: filename,
-        data: readTextFileSync(file),
-      })
+    if (isEmpty(assets)) {
+      return
+    }
+    
+    logger?.verbose('Assets to upload:')
+    
+    await Promise.all(assets.map(file => {
+      logger?.verbose(`- ${ file }`)
+      
+      return retry(
+        () => octokit.rest.repos.uploadReleaseAsset({
+          owner,
+          repo,
+          release_id,
+          name: basename(file),
+          data: createReadStream(file) as unknown as string,
+          headers: {
+            'content-type': 'application/octet-stream',
+            'content-length': statSync(file).size,
+          },
+        }),
+        { shouldRetry },
+      )
     }))
   }
   
@@ -189,7 +250,10 @@ export class GithubHosting extends GitRepositoryHosting {
     const { octokit } = this
     
     const { data } = await tryCall(
-      () => octokit.rest.repos.getReleaseByTag({ ...options }),
+      () => retry(
+        () => octokit.rest.repos.getReleaseByTag({ ...options }),
+        { shouldRetry },
+      ),
       { data: undefined },
     )
     
@@ -201,12 +265,15 @@ export class GithubHosting extends GitRepositoryHosting {
     const { owner, repo, from } = options
     
     const { data } = await tryCall(
-      () => octokit.rest.pulls.list({
-        owner,
-        repo,
-        head: `${ owner }:${ from }`,
-        state: 'open',
-      }),
+      () => retry(
+        () => octokit.rest.pulls.list({
+          owner,
+          repo,
+          head: `${ owner }:${ from }`,
+          state: 'open',
+        }),
+        { shouldRetry },
+      ),
       { data: [] },
     )
     
@@ -217,7 +284,10 @@ export class GithubHosting extends GitRepositoryHosting {
     const { octokit } = this
     
     const { data: { default_branch } } = await tryCall(
-      () => octokit.rest.repos.get({ owner, repo }),
+      () => retry(
+        () => octokit.rest.repos.get({ owner, repo }),
+        { shouldRetry },
+      ),
       { data: { default_branch: 'master' } },
     )
     

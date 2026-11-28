@@ -1,5 +1,5 @@
 import { Octokit } from '@octokit/rest'
-import type { CreatePullRequestOptions } from '../core/index.ts'
+import { ChildLogger, type CreatePullRequestOptions, type CreateReleaseOptions } from '../core/index.ts'
 
 
 export interface GithubOptions {
@@ -22,7 +22,7 @@ export interface GithubOptions {
    */
   repo?: string
   /**
-   * web-based GitHub Release
+   * 浏览器模式，在浏览器中打开 GitHub 的新建 release 页面。
    */
   browser?: boolean
 }
@@ -31,11 +31,27 @@ export interface GithubCreatePullRequestOptions extends CreatePullRequestOptions
   draft?: boolean
 }
 
+export interface GithubCreateReleaseOptions extends CreateReleaseOptions {
+  draft?: boolean
+  /** glob 模式匹配 */
+  assets: string[]
+}
+
 export interface UploadAssetsOptions {
   owner: string
   repo: string
   release_id: number
+  /** 文件路径 */
   assets: string[]
+  logger?: ChildLogger
+}
+
+export interface DeleteAssetsOptions {
+  owner: string
+  repo: string
+  /** assets id & name */
+  assets: { id: number; name: string; }[]
+  logger?: ChildLogger
 }
 
 export interface GetReleaseOptions {
