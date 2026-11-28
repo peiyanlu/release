@@ -6,7 +6,7 @@ import { loadConfig, type UserConfig } from '../config/index.ts'
 import { ReleaserCli } from '../releaser-cli/index.ts'
 
 
-export const runDefaultCli = async (releaseType: ReleaseType, options: CliOptions<boolean>): Promise<void> =>{
+export const runDefaultCli = async (releaseType: ReleaseType, options: CliOptions<boolean>): Promise<void> => {
   const { dryRun, skipWorkingTreeCheck } = options
   const { config } = Object
     .entries(options)
@@ -20,9 +20,10 @@ export const runDefaultCli = async (releaseType: ReleaseType, options: CliOption
     )
   
   const { config: { project, hosting, releaser }, file } = await loadConfig<UserConfig>(process.cwd())
-  assert(file, 'Config file not found.')
-  assert(project, 'Project not found.')
-  assert(hosting, 'GitRepositoryHosting not found.')
+  
+  assert(file, 'Local config file not provide.')
+  assert(project, 'config.project is required.')
+  assert(hosting, 'config.hosting is required.')
   
   assert(await isGitRepo(), 'Current directory is not a Git repository.')
   assert(skipWorkingTreeCheck ? true : await isWorkingTreeClean(), 'Git working tree is not clean.')

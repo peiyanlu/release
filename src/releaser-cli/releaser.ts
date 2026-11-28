@@ -2,6 +2,7 @@ import { intro, log, outro } from '@clack/prompts'
 import { readJsonFileSync, type StyleFormat, styleText } from '@peiyanlu/node-utils'
 import { equals, isEmptyObject, isString, isUndefined, merge, omit } from '@peiyanlu/ts-utils'
 import { join } from 'node:path'
+import { inspect } from 'node:util'
 import type { ReleaseType } from 'semver'
 import { loadConfig, type UserConfig } from '../config/index.ts'
 import {
@@ -73,7 +74,7 @@ export class ReleaserCli<
           'redBright',
         ].sort(() => Math.random() - .5).map(k => styleText[k as StyleFormat]),
         printer: ({ dryRun, stage, message, color }) => {
-          const msg = isString(message) ? message : JSON.stringify(message, null, 2)
+          const msg = isString(message) ? message : inspect(message)
           log.message(styleText.dim`${ dryRun ? styleText.yellow`[dry-run]` : '' }${ color(`[${ stage }]`) }: ${ msg }`)
         },
       }),
@@ -161,13 +162,8 @@ export class ReleaserCli<
       const { config, file } = await loadConfig<UserConfig<P, G>>(process.cwd())
       const { stepsSkip = {}, ...localSteps } = omit(config, [ 'project', 'hosting', 'releaser' ])
       
-      if (!file) {
-        logger.verbose('Local config file not provide.')
-        return
-      } else {
-        logger.verbose('Local config file:')
-        logger.verbose(file)
-      }
+      logger.verbose('Local config file:')
+      logger.verbose(file)
       
       logger.verbose('Local config for steps:')
       logger.verbose({ ...localSteps, stepsSkip })

@@ -18,8 +18,8 @@ export interface LoggerMessage {
 }
 
 
-const defaultPrinter = ({ dryRun, stage, message }: LoggerMessage) => {
-  console.log(`${ dryRun ? `[dry-run]` : '' }[${ stage }]:`, message)
+const defaultPrinter = ({ dryRun, stage, message, color }: LoggerMessage) => {
+  console.log(`${ dryRun ? `[dry-run]` : '' }${ color(`[${ stage }]`) }:`, message)
 }
 
 /** 一个子消息记录器，绑定到特定阶段 */

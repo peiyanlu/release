@@ -360,14 +360,14 @@ export abstract class MonorepoProject extends Project {
   
   private async fixedBump(options: Simplify<MonorepoProjectBumpOptions> = {}): Promise<boolean> {
     const { version: maxVersion } = await this.getMaxVersion()
-    const currentVersion = await this.manifest.getVersion()
+    const rootVersion = await this.manifest.getVersion()
     
     const rootName = await this.manifest.getName()
     const scope = await this.getScope(rootName)
     const tagPrefix = await this.getTagPrefix(scope)
     
-    const rootVersion = lt(currentVersion, maxVersion) ? maxVersion : currentVersion
-    const firstRelease = eq(currentVersion, maxVersion) && await this.isFirstRelease()
+    const baseVersion = lt(rootVersion, maxVersion) ? maxVersion : rootVersion
+    const firstRelease = eq(rootVersion, maxVersion) && await this.isFirstRelease()
     
     const projects: FixedBumpProject[] = []
     
@@ -378,7 +378,7 @@ export abstract class MonorepoProject extends Project {
       const projectBumpOptions = await this.getBumpOptions(
         project,
         options,
-        rootVersion,
+        baseVersion,
         firstRelease,
       )
       const nextVersion = await project.getNextVersion(projectBumpOptions)

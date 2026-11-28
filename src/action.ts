@@ -34,14 +34,14 @@ if (NODE_AUTH_TOKEN) {
 
 
 try {
-  const {
-    config: { project, hosting, releaser, stepsSkip, ...options },
-    file,
-  } = await loadConfig<UserConfig>(process.cwd())
+  const { config, file } = await loadConfig<UserConfig>(process.cwd())
+  const { project, hosting, releaser, stepsSkip, ...options } = config
   
-  assert(project, 'Project is required.')
+  assert(file, 'Local config file not provide.')
+  assert(project, 'config.project is required.')
   
-  console.log(`Legacy config file: ${ file }`)
+  console.log('Local config file:')
+  console.log(file)
   
   const gha = new ReleaserGithubAction({
     project,

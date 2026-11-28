@@ -8,8 +8,8 @@ import { join } from 'node:path'
 import type { ReleaseType } from 'semver'
 import type { ChangelogOptions, ChangelogPresetOptions } from './changelog.types.ts'
 import { defaultTypes } from './committype.ts'
-import { addReleaseNotes } from './utils.ts'
 import { type ExtraTemplateContext, headerPartial, preamblePartial, template } from './templates.ts'
+import { addReleaseNotes } from './utils.ts'
 
 
 export type VersionBumpType = Extract<ReleaseType, 'major' | 'minor' | 'patch'>
