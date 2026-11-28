@@ -108,7 +108,7 @@ export abstract class Project {
     
     const tagPrefix = await this.getTagPrefix(override)
     const version = await manifest.getVersion()
-    const isPrerelease = Boolean(await manifest.getPrereleaseVersion())
+    const isPrerelease = await manifest.isPrerelease()
     
     const lastRelease = await extractLastRelease(
       isEmpty(versionUpdates)

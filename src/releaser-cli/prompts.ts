@@ -28,7 +28,7 @@ interface VersionPromptOption {
 interface CreateVersionOptionsMetadata {
   tagPrefix?: string
   firstRelease?: boolean
-  preRelease?: boolean
+  fromPrerelease?: boolean
   toPrerelease?: boolean
   inferred?: VersionBumpType
   customVersion?: string
@@ -93,7 +93,7 @@ const createVersionOptions = async <P extends Project = Project>(
   current: string,
   metadata: CreateVersionOptionsMetadata = {},
 ): Promise<VersionPromptOption[]> => {
-  const { tagPrefix, firstRelease, preRelease, inferred, customVersion, toPrerelease } = metadata
+  const { tagPrefix, firstRelease, fromPrerelease, inferred, customVersion, toPrerelease } = metadata
   const noVersionHint = 'No version change'
   const bump: ProjectBumpOptions = { firstRelease }
   
@@ -165,7 +165,7 @@ const createVersionOptions = async <P extends Project = Project>(
   const candidates: VersionPromptOption[] = [ ...versionOptions ]
   
   // 预发布转发布
-  if (preRelease && !toPrerelease) {
+  if (fromPrerelease && !toPrerelease) {
     candidates.unshift(
       ...preleaseOptions,
       {
@@ -181,7 +181,7 @@ const createVersionOptions = async <P extends Project = Project>(
   }
   
   // 没有配置生成预发布并且本身不是预发布
-  if (!toPrerelease && !preRelease) {
+  if (!toPrerelease && !fromPrerelease) {
     for (const as of bumpTypes) {
       const preAs = `pre${ as }` as ReleaseType
       candidates.push({
@@ -274,7 +274,7 @@ const runVersionPrompts = async <P extends Project = Project>(
   const current = await project.manifest.getVersion()
   
   const firstRelease = await project.isFirstRelease({ tagPrefix })
-  const preRelease = Boolean(await project.manifest.getPrereleaseVersion())
+  const fromPrerelease = await project.manifest.isPrerelease()
   const toPrerelease = isNotEmpty(bumpOptions.prerelease)
   
   const { useCustom, customVersion } = await getCustomVersionInfo(
@@ -295,7 +295,7 @@ const runVersionPrompts = async <P extends Project = Project>(
       firstRelease,
       inferred,
       customVersion,
-      preRelease,
+      fromPrerelease,
       toPrerelease,
     },
   )
@@ -312,7 +312,7 @@ const runVersionPrompts = async <P extends Project = Project>(
         ? 'first'
         : inferred && find(inferred)
           ? inferred
-          : preRelease && find('prerelease')
+          : fromPrerelease && find('prerelease')
             ? 'prerelease'
             : 'ignore'
   

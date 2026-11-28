@@ -30,4 +30,9 @@ export abstract class ProjectManifest<T = Dict> {
     const version = await this.getVersion()
     return prerelease(version)
   }
+  
+  async isPrerelease(): Promise<boolean> {
+    const prerelease = await this.getPrereleaseVersion()
+    return Boolean(prerelease)
+  }
 }
