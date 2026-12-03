@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.4.0](https://github.com/peiyanlu/release/compare/v2.3.0...v2.4.0) (2026-12-03)
+
+### ✨ 新功能
+
+* **hosting-github:** 支持草稿发布与资源上传 ([af3cf88](https://github.com/peiyanlu/release/commit/af3cf881a9e25afc1f89abb8e44da24bcd3dc86d))
+
+### 🐛 Bug 修复
+
+* 完善本地配置文件校验与日志提示 ([e1eca48](https://github.com/peiyanlu/release/commit/e1eca486b7ff6b5e24f88048985cdde181f7862d))
+
+### ♻️ 代码重构
+
+* 统一预发布版本判断与命名 ([fb2af3a](https://github.com/peiyanlu/release/commit/fb2af3a71ea879dc91c6d45a6f1578ffccfbba6d))
+
 ## [2.3.0](https://github.com/peiyanlu/release/compare/v2.2.1...v2.3.0) (2026-11-24)
 
 ### ✨ 新功能
