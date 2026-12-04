@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## <small>[2.4.1](https://github.com/peiyanlu/release/compare/v2.4.0...v2.4.1) (2026-12-04)</small>
+
+### 🐛 Bug 修复
+
+* **hosting-github:** 创建 Release 时允许 assets 为空 ([c0a3ad9](https://github.com/peiyanlu/release/commit/c0a3ad9382d5e39b6341b96f5c1e7490b1af4c90))
+
 ## [2.4.0](https://github.com/peiyanlu/release/compare/v2.3.0...v2.4.0) (2026-12-03)
 
 ### ✨ 新功能
