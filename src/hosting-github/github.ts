@@ -33,7 +33,7 @@ export class GithubHosting extends GitRepositoryHosting {
   }
   
   async createRelease(options: GithubCreateReleaseOptions): Promise<void> {
-    const { project, dryRun, logger, draft, assets } = options
+    const { project, dryRun, logger, draft, assets = [] } = options
     const { octokit, browser } = this
     
     const releaseData = await project.getReleaseData()

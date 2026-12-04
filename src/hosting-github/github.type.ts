@@ -34,7 +34,7 @@ export interface GithubCreatePullRequestOptions extends CreatePullRequestOptions
 export interface GithubCreateReleaseOptions extends CreateReleaseOptions {
   draft?: boolean
   /** glob 模式匹配 */
-  assets: string[]
+  assets?: string[]
 }
 
 export interface UploadAssetsOptions {
