@@ -50,10 +50,10 @@
     "@peiyanlu/test-tools": "^1.0.1",
     "@types/node": "^26.6.6",
     "@types/semver": "^7.8.0",
-    "@vitest/coverage-v8": "^5.1.0",
-    "tsdown": "^0.23.7",
+    "@vitest/coverage-v8": "^5.1.2",
+    "tsdown": "^0.23.10",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "author": {
     "name": "YanluPei",
